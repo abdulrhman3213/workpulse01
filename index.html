@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PulseWork - Master Productivity Dashboard</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f172a">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --surface-color: #1e293b;
+            --surface-hover: #334155;
+            --text-color: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary-color: #3b82f6;
+            --primary-hover: #2563eb;
+            --success-color: #10b981;
+            --danger-color: #ef4444;
+            --warning-color: #f59e0b;
+            --accent-color: #8b5cf6;
+            --border-color: #334155;
+            --border-radius: 12px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background-color: var(--bg-color); color: var(--text-color); line-height: 1.6; padding: 20px; }
+        
+        .container { max-width: 1150px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+        
+        /* Navbar */
+        .navbar { display: flex; justify-content: space-between; align-items: center; background: var(--surface-color); padding: 15px 25px; border-radius: var(--border-radius); border: 1px solid var(--border-color); flex-wrap: wrap; gap: 15px; }
+        .logo { font-size: 1.5rem; font-weight: 800; color: var(--primary-color); display: flex; align-items: center; gap: 10px; }
+        .nav-links { display: flex; gap: 10px; }
+        .nav-btn { background: transparent; border: none; color: var(--text-muted); padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        .nav-btn:hover, .nav-btn.active { background: var(--surface-hover); color: var(--text-color); }
+        .user-profile { display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,0.2); padding: 6px 14px; border-radius: 20px; border: 1px solid var(--border-color); cursor: pointer; }
+
+        /* Cards & Grid */
+        .card { background: var(--surface-color); padding: 25px; border-radius: var(--border-radius); border: 1px solid var(--border-color); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+        .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 15px; margin-top: 15px; }
+
+        h1, h2, h3 { color: var(--text-color); margin-bottom: 12px; }
+        h2 { font-size: 1.25rem; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; }
+        
+        /* Form Controls */
+        button { font-family: inherit; cursor: pointer; transition: 0.2s; border: none; font-weight: 600; border-radius: 8px; padding: 10px 18px; }
+        .btn-primary { background: var(--primary-color); color: white; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-success { background: var(--success-color); color: white; }
+        .btn-danger { background: var(--danger-color); color: white; }
+        .btn-outline { background: transparent; border: 1px solid var(--border-color); color: var(--text-color); }
+        .btn-outline:hover { background: var(--surface-hover); }
+
+        input, select, textarea { width: 100%; padding: 12px; background: rgba(0,0,0,0.25); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-color); font-family: inherit; margin-bottom: 15px; }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary-color); }
+        
+        /* Timer & Zone */
+        .timer-display { font-size: 4rem; font-weight: 800; font-family: monospace; text-align: center; color: var(--primary-color); margin: 15px 0; background: rgba(0,0,0,0.3); border-radius: 8px; border: 1px solid var(--border-color); padding: 10px;}
+        .status-badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 20px; font-weight: 700; font-size: 0.9rem; }
+        .status-online { background: rgba(16,185,129,0.15); color: var(--success-color); border: 1px solid var(--success-color); }
+        .status-offline { background: rgba(239,68,68,0.15); color: var(--danger-color); border: 1px solid var(--danger-color); }
+        
+        .clap-indicator { display: flex; align-items: center; justify-content: space-between; background: rgba(0,0,0,0.3); padding: 12px 18px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 15px; }
+        .pulse-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--text-muted); }
+        .pulse-dot.active { background: var(--success-color); box-shadow: 0 0 12px var(--success-color); animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { transform: scale(0.95); } 50% { transform: scale(1.2); } 100% { transform: scale(0.95); } }
+
+        /* Tables & Subtopics */
+        .table-wrapper { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border-color); }
+        th { color: var(--accent-color); font-size: 0.8rem; text-transform: uppercase; background: rgba(0,0,0,0.4); }
+        tr:hover { background: rgba(255,255,255,0.02); }
+        .subtopic-row td { padding-left: 30px; font-size: 0.85rem; color: #bbb; background: rgba(0,0,0,0.15); border-bottom: 1px dashed var(--border-color); }
+        .edit-btn { background: transparent; border: none; cursor: pointer; font-size: 1rem; color: var(--warning-color); }
+
+        /* Heatmap Calendar */
+        .grand-total { font-size: 2.2rem; text-align: center; color: var(--primary-color); margin: 5px 0 15px 0; font-weight: bold; font-family: monospace;}
+        .calendar-controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); flex-wrap: wrap; gap: 10px;}
+        .cal-header { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; font-weight: bold; color: #aaa; text-transform: uppercase; font-size: 0.8rem; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 8px; }
+        .calendar-cell { padding: 8px; border-radius: 6px; text-align: center; color: #fff; min-height: 55px; display: flex; flex-direction: column; justify-content: center; border: 1px solid rgba(255,255,255,0.05); cursor: pointer; transition: transform 0.2s; text-shadow: 1px 1px 2px rgba(0,0,0,0.9); }
+        .calendar-cell:hover { transform: scale(1.05); border-color: #fff; z-index: 5; }
+        .cal-day { font-size: 1rem; font-weight: bold; }
+        .cal-time { font-size: 0.75rem; font-family: monospace; }
+
+        /* Communities & Chat */
+        .community-sidebar { display: flex; flex-direction: column; gap: 8px; max-height: 500px; overflow-y: auto; }
+        .comm-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-radius: 8px; background: rgba(0,0,0,0.2); cursor: pointer; border: 1px solid transparent; }
+        .comm-item:hover, .comm-item.active { border-color: var(--primary-color); background: var(--surface-hover); }
+        .chat-box { display: flex; flex-direction: column; height: 450px; background: rgba(0,0,0,0.3); border-radius: 8px; border: 1px solid var(--border-color); }
+        .chat-messages { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 12px; }
+        .msg-bubble { max-width: 80%; padding: 10px 14px; border-radius: 12px; background: var(--surface-hover); align-self: flex-start; }
+        .msg-bubble.mine { background: var(--primary-color); align-self: flex-end; }
+        .msg-author { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px; display: block; }
+        .chat-input-area { display: flex; gap: 10px; padding: 12px; border-top: 1px solid var(--border-color); }
+        .chat-input-area input { margin-bottom: 0; }
+
+        /* Video Call Room */
+        .video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 10px; }
+        .video-box { aspect-ratio: 16/9; background: #000; border-radius: 8px; position: relative; overflow: hidden; border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; }
+        .video-label { position: absolute; bottom: 6px; left: 6px; background: rgba(0,0,0,0.6); padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; }
+        video { width: 100%; height: 100%; object-fit: cover; }
+
+        /* Pricing Tiers */
+        .pricing-card { text-align: center; padding: 30px 20px; border-radius: var(--border-radius); border: 1px solid var(--border-color); background: var(--surface-color); display: flex; flex-direction: column; justify-content: space-between; }
+        .pricing-card.featured { border-color: var(--primary-color); box-shadow: 0 0 25px rgba(59,130,246,0.15); }
+        .price { font-size: 2.5rem; font-weight: 800; margin: 15px 0; }
+        .price span { font-size: 0.9rem; color: var(--text-muted); font-weight: 400; }
+        .features-list { list-style: none; margin: 20px 0; text-align: left; display: flex; flex-direction: column; gap: 8px; font-size: 0.9rem; }
+        .features-list li::before { content: "✓ "; color: var(--success-color); font-weight: bold; }
+
+        /* Modals */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 9999; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(4px); }
+        .modal-box { background: var(--surface-color); padding: 25px; border-radius: var(--border-radius); max-width: 600px; width: 100%; border: 1px solid var(--border-color); max-height: 90vh; overflow-y: auto; }
+        
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="logo">⚡ PulseWork</div>
+        <div class="nav-links">
+            <button class="nav-btn active" onclick="switchTab('dashboard')">Dashboard</button>
+            <button class="nav-btn" onclick="switchTab('communities')">Communities</button>
+            <button class="nav-btn" onclick="switchTab('pricing')">Subscriptions</button>
+        </div>
+        <div class="user-profile" onclick="openAuthModal()">
+            <span id="user-display-name">👤 Guest User</span>
+        </div>
+    </nav>
+
+    <!-- ================== TAB 1: DASHBOARD ================== -->
+    <div id="tab-dashboard" class="tab-content active">
+        <!-- Status & Timer Grid -->
+        <div class="grid-2">
+            <!-- Workspace & Clap Detection -->
+            <div class="card">
+                <h2>Workspace Status & Clap Toggle</h2>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin: 15px 0;">
+                    <span id="zone-status-badge" class="status-badge status-offline">🔴 Offline</span>
+                    <span id="zone-timer-auto" style="font-family: monospace; font-size: 1.2rem; color: var(--text-muted);">0h 0m 0s</span>
+                </div>
+                
+                <div class="clap-indicator">
+                    <div>
+                        <strong style="display: block; font-size: 0.9rem;">👏 Double-Clap Activation</strong>
+                        <span style="font-size: 0.8rem; color: var(--text-muted);">Clap twice to enter/exit study zone</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span id="mic-status-text" style="font-size: 0.8rem; color: var(--text-muted);">Mic Off</span>
+                        <div id="mic-pulse-dot" class="pulse-dot"></div>
+                        <button class="btn-outline" style="padding: 6px 12px; font-size: 0.8rem;" onclick="toggleClapDetection()">Enable Mic</button>
+                    </div>
+                </div>
+
+                <button id="btn-toggle-zone" class="btn-primary" style="width: 100%; padding: 14px; font-size: 1.1rem;" onclick="toggleStudyZone()">Enter Study Zone</button>
+
+                <h3 style="margin-top: 15px; font-size: 0.95rem;">Sessions History</h3>
+                <div class="table-wrapper" style="max-height: 140px; overflow-y: auto;">
+                    <table>
+                        <thead><tr><th>Status</th><th>Start</th><th>End</th><th>Duration</th></tr></thead>
+                        <tbody id="zone-history-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Work Block Timer -->
+            <div class="card">
+                <h2>Background Work Block Timer</h2>
+                <div style="display: flex; gap: 10px;">
+                    <div style="flex: 1;">
+                        <label>Category</label>
+                        <select id="timer-category" onchange="updateSubtopicDropdown('timer')"></select>
+                    </div>
+                    <div style="flex: 1;">
+                        <label>Subtopic</label>
+                        <select id="timer-subtopic"><option value="">-- Optional --</option></select>
+                    </div>
+                </div>
+
+                <label>Duration (Minutes)</label>
+                <input type="number" id="timer-minutes" value="50" min="1">
+
+                <div id="timer-display" class="timer-display">50:00</div>
+
+                <div style="display: flex; gap: 10px;">
+                    <button id="btn-start-timer" class="btn-success" style="flex: 1; padding: 12px; font-size: 1rem;" onclick="startTimer()">Start Block</button>
+                    <button id="btn-stop-timer" class="btn-danger" style="flex: 1; padding: 12px; font-size: 1rem;" onclick="stopTimer()" disabled>Stop</button>
+                </div>
+                <p style="font-size: 0.8rem; color: var(--text-muted); text-align: center; margin-top: 8px;">
+                    🛡️ Runs in background. Auto-logs & alerts when finished.
+                </p>
+            </div>
+        </div>
+
+        <!-- Custom Categories & Manual Entry -->
+        <div class="grid-2" style="margin-top: 20px;">
+            <div class="card">
+                <h2>Category & Subtopic Manager</h2>
+                <div style="display: flex; gap: 10px;">
+                    <input type="text" id="new-cat-name" placeholder="New Category (e.g. Coding, Reading)">
+                    <button class="btn-primary" onclick="addCategory()">Add Category</button>
+                </div>
+                
+                <div style="display: flex; gap: 10px; margin-top: 5px;">
+                    <select id="select-cat-for-sub" style="flex: 1;"></select>
+                    <input type="text" id="new-sub-name" placeholder="Subtopic Name" style="flex: 1.5;">
+                    <button class="btn-outline" onclick="addSubtopic()">Add Subtopic</button>
+                </div>
+
+                <h3 style="margin-top: 15px; font-size: 0.95rem;">Active Categories</h3>
+                <div id="categories-list" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; max-height: 120px; overflow-y: auto;"></div>
+            </div>
+
+            <div class="card">
+                <h2>Manual Entry & Log History</h2>
+                <div style="display: flex; gap: 10px;">
+                    <select id="manual-category" style="flex: 1;" onchange="updateSubtopicDropdown('manual')"></select>
+                    <select id="manual-subtopic" style="flex: 1;"><option value="">-- Optional --</option></select>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <input type="number" id="manual-minutes" value="50" min="1" placeholder="Minutes" style="flex: 1; margin-bottom: 0;">
+                    <button class="btn-primary" style="flex: 1;" onclick="addManualTime()">Log Work Time</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analytics Charts Grid -->
+        <div class="card" style="margin-top: 20px;">
+            <h2>📊 Real-Time Efficiency & Analytics Charts</h2>
+            <div class="charts-grid">
+                <div class="card" style="padding: 15px; text-align: center; background: rgba(0,0,0,0.2);">
+                    <h3 style="font-size: 0.85rem; color: var(--text-muted);">⏱️ 24h Pure Work Efficiency</h3>
+                    <div id="eff-24h-display" style="font-weight: bold; color: var(--success-color); font-size: 0.85rem; margin-bottom: 5px;">0%</div>
+                    <canvas id="chart-24h"></canvas>
+                </div>
+                <div class="card" style="padding: 15px; text-align: center; background: rgba(0,0,0,0.2);">
+                    <h3 style="font-size: 0.85rem; color: var(--text-muted);">📅 Weekly Pure Work Efficiency</h3>
+                    <div id="eff-weekly-display" style="font-weight: bold; color: var(--success-color); font-size: 0.85rem; margin-bottom: 5px;">0%</div>
+                    <canvas id="chart-weekly"></canvas>
+                </div>
+                <div class="card" style="padding: 15px; text-align: center; background: rgba(0,0,0,0.2);">
+                    <h3 style="font-size: 0.85rem; color: var(--text-muted);">🗓️ Monthly Pure Work Efficiency</h3>
+                    <div id="eff-monthly-display" style="font-weight: bold; color: var(--success-color); font-size: 0.85rem; margin-bottom: 5px;">0%</div>
+                    <canvas id="chart-monthly"></canvas>
+                </div>
+                <div class="card" style="padding: 15px; text-align: center; background: rgba(0,0,0,0.2);">
+                    <h3 style="font-size: 0.85rem; color: var(--text-muted);">🎯 Today's Categories</h3>
+                    <div style="height: 18px;"></div>
+                    <canvas id="chart-today"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mission Detailed Report (Collapsible) -->
+        <div class="card" style="margin-top: 20px;">
+            <h2>Mission Detailed Report</h2>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr><th>Category / Subtopic</th><th>Today's Time</th><th>All-Time Total</th></tr>
+                    </thead>
+                    <tbody id="report-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- All-Time Heatmap Calendar -->
+        <div class="card" style="margin-top: 20px;">
+            <h2>Mission Heatmap Calendar</h2>
+            <div class="grand-total" id="grand-total-display">0h 0m</div>
+            
+            <div class="calendar-controls">
+                <div>
+                    <button class="btn-outline" onclick="prevMonth()">&#8592; Prev</button>
+                    <button class="btn-outline" onclick="nextMonth()">Next &#8594;</button>
+                </div>
+                <h3 id="calendar-month-year" style="margin:0;">Month Year</h3>
+                <button class="btn-primary" onclick="openMonthlyReportModal()">📄 View Monthly Summary</button>
+            </div>
+
+            <p style="font-size: 0.8rem; color: #ddd; text-align: center; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 15px;">
+                <strong>Work Time Thresholds:</strong><br><br> 
+                <span style="color:#8b0000;">■ 0h (Missed)</span> &nbsp; 
+                <span style="color:#ff8f00;">■ ≤ 2h</span> &nbsp; 
+                <span style="color:#cddc39;">■ ≤ 4h</span> &nbsp; 
+                <span style="color:#689f38;">■ ≤ 6h</span> &nbsp; 
+                <span style="color:#2196f3;">■ ≤ 8h</span> &nbsp;
+                <span style="color:#9c27b0;">■ > 8h</span>
+            </p>
+            
+            <div class="cal-header">
+                <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+            </div>
+            <div class="calendar-grid" id="calendar-grid"></div>
+        </div>
+    </div>
+
+    <!-- ================== TAB 2: COMMUNITIES ================== -->
+    <div id="tab-communities" class="tab-content">
+        <div class="grid-2" style="grid-template-columns: 1fr 2fr;">
+            <!-- Community List -->
+            <div class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                    <h2 style="margin: 0; border: none;">Communities</h2>
+                    <button class="btn-primary" style="padding: 6px 12px; font-size: 0.8rem;" onclick="openCreateCommModal()">+ Create</button>
+                </div>
+                <div id="community-list" class="community-sidebar"></div>
+            </div>
+
+            <!-- Active Workspace -->
+            <div class="card" id="comm-workspace" style="display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; margin-bottom: 15px;">
+                    <div>
+                        <h2 id="comm-title" style="margin: 0; border: none; color: var(--primary-color);">Community Name</h2>
+                        <span id="comm-desc" style="font-size: 0.85rem; color: var(--text-muted);">Description</span>
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                        <button id="btn-join-comm" class="btn-success" onclick="requestJoinCommunity()">Request Join</button>
+                        <button id="btn-admin-panel" class="btn-outline" style="display: none;" onclick="openAdminModal()">Requests</button>
+                        <button id="btn-start-call" class="btn-primary" style="display: none;" onclick="toggleCallRoom()">📹 Video Call</button>
+                    </div>
+                </div>
+
+                <!-- Private Locked View -->
+                <div id="comm-locked-state" style="text-align: center; padding: 50px 20px; color: var(--text-muted);">
+                    <div style="font-size: 3rem; margin-bottom: 10px;">🔒</div>
+                    <h3>Private Community Workspace</h3>
+                    <p>Approval required from the creator to access discussions and voice/video rooms.</p>
+                </div>
+
+                <!-- Unlocked Chat View -->
+                <div id="comm-unlocked-state" style="display: none;">
+                    <div id="call-room" style="display: none; background: rgba(0,0,0,0.4); padding: 12px; border-radius: 8px; margin-bottom: 12px; border: 1px solid var(--primary-color);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <strong style="color: var(--success-color); font-size: 0.85rem;">🟢 Live Video Room</strong>
+                            <button class="btn-danger" style="padding: 4px 8px; font-size: 0.75rem;" onclick="toggleCallRoom()">Leave Call</button>
+                        </div>
+                        <div class="video-grid">
+                            <div class="video-box"><video id="local-webcam" autoplay muted playsinline></video><span class="video-label">You</span></div>
+                            <div class="video-box"><div style="color:var(--text-muted); font-size: 0.8rem;">👤 Peer Stream Connected</div><span class="video-label">Member</span></div>
+                        </div>
+                    </div>
+
+                    <div class="chat-box">
+                        <div id="chat-messages" class="chat-messages"></div>
+                        <div class="chat-input-area">
+                            <input type="text" id="chat-input" placeholder="Write a message..." onkeypress="if(event.key === 'Enter') sendMessage()">
+                            <button class="btn-primary" onclick="sendMessage()">Send</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================== TAB 3: SUBSCRIPTIONS ================== -->
+    <div id="tab-pricing" class="tab-content">
+        <div style="text-align: center; max-width: 600px; margin: 0 auto 25px;">
+            <h1>Subscription Tiers</h1>
+            <p style="color: var(--text-muted);">Scale your individual productivity and community moderation capabilities.</p>
+        </div>
+
+        <div class="grid-3">
+            <div class="pricing-card">
+                <div>
+                    <h3>Free Starter</h3>
+                    <div class="price">$0<span>/mo</span></div>
+                    <ul class="features-list">
+                        <li>Standard Work Timer</li>
+                        <li>Local Data Storage</li>
+                        <li>Join Public Communities</li>
+                    </ul>
+                </div>
+                <button class="btn-outline">Current Plan</button>
+            </div>
+
+            <div class="pricing-card featured">
+                <div>
+                    <h3 style="color: var(--primary-color);">Professional</h3>
+                    <div class="price">$12<span>/mo</span></div>
+                    <ul class="features-list">
+                        <li>Background Timer Push Alerts</li>
+                        <li>Double-Clap Microphone Detection</li>
+                        <li>Create Private Communities</li>
+                        <li>HD Video Room Streaming</li>
+                    </ul>
+                </div>
+                <button class="btn-primary" onclick="openCheckoutModal('Professional Tier - $12/mo')">Upgrade to Pro</button>
+            </div>
+
+            <div class="pricing-card">
+                <div>
+                    <h3>Enterprise Team</h3>
+                    <div class="price">$49<span>/mo</span></div>
+                    <ul class="features-list">
+                        <li>All Pro Features</li>
+                        <li>Multi-Admin Permission Controls</li>
+                        <li>Export Productivity Analytics (CSV)</li>
+                    </ul>
+                </div>
+                <button class="btn-outline" onclick="openCheckoutModal('Enterprise Tier - $49/mo')">Get Enterprise</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ================== MODALS ================== -->
+<!-- Auth Modal -->
+<div id="modal-auth" class="modal-overlay">
+    <div class="modal-box">
+        <h2>Account Login / Registration</h2>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px;">Save data to your account cloud profile.</p>
+        <label>Display Name</label>
+        <input type="text" id="auth-name" placeholder="Full Name">
+        <label>Email Address</label>
+        <input type="email" id="auth-email" placeholder="email@domain.com">
+        <button class="btn-primary" style="width: 100%;" onclick="saveAuthProfile()">Save & Sign In</button>
+        <div style="display: flex; gap: 10px; margin-top: 10px;">
+            <button class="btn-outline" style="flex: 1;" onclick="simulateSocialAuth('Google')">G Google</button>
+            <button class="btn-outline" style="flex: 1;" onclick="simulateSocialAuth('Apple')"> Apple</button>
+        </div>
+        <button class="btn-outline" style="width: 100%; margin-top: 10px;" onclick="closeModals()">Cancel</button>
+    </div>
+</div>
+
+<!-- Daily Report Modal -->
+<div id="daily-report-overlay" class="modal-overlay">
+    <div class="modal-box">
+        <h2 id="daily-report-title">Daily Report</h2>
+        <div id="modalDayEfficiency" style="font-size: 0.9rem; color: var(--success-color); margin-bottom: 12px; font-weight: bold; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 6px;"></div>
+        <table>
+            <thead><tr><th>Category / Subtopic</th><th>Time Spent</th><th>Edit</th></tr></thead>
+            <tbody id="daily-report-body"></tbody>
+        </table>
+        <button class="btn-outline" style="width: 100%; margin-top: 15px;" onclick="closeModals()">Close Report</button>
+    </div>
+</div>
+
+<!-- Monthly Report Modal -->
+<div id="monthly-report-overlay" class="modal-overlay">
+    <div class="modal-box" style="max-width: 700px;">
+        <h2 id="monthly-report-title">Monthly Summary</h2>
+        <div class="grid-2" style="margin-bottom: 15px;">
+            <div class="card" style="padding: 12px; text-align: center; background: rgba(0,0,0,0.2);">
+                <span style="font-size: 0.8rem; color: var(--text-muted);">Total Pure Work</span>
+                <div id="monthly-total-work" style="font-size: 1.8rem; font-weight: bold; color: var(--primary-color);">0h 0m</div>
+            </div>
+            <div class="card" style="padding: 12px; text-align: center; background: rgba(0,0,0,0.2);">
+                <span style="font-size: 0.8rem; color: var(--text-muted);">Days > 8h Work</span>
+                <div id="monthly-over-8h" style="font-size: 1.8rem; font-weight: bold; color: var(--accent-color);">0</div>
+            </div>
+        </div>
+        <div style="max-height: 300px; overflow-y: auto;">
+            <table>
+                <thead><tr><th>Category / Subtopic</th><th>Total Hours</th></tr></thead>
+                <tbody id="monthly-report-body"></tbody>
+            </table>
+        </div>
+        <button class="btn-outline" style="width: 100%; margin-top: 15px;" onclick="closeModals()">Close Summary</button>
+    </div>
+</div>
+
+<!-- Community Admin Requests Modal -->
+<div id="modal-admin" class="modal-overlay">
+    <div class="modal-box">
+        <h2>Join Requests</h2>
+        <div id="admin-requests-list" style="display: flex; flex-direction: column; gap: 8px; margin: 15px 0;"></div>
+        <button class="btn-outline" style="width: 100%;" onclick="closeModals()">Close</button>
+    </div>
+</div>
+
+<!-- Create Community Modal -->
+<div id="modal-create-comm" class="modal-overlay">
+    <div class="modal-box">
+        <h2>Create Community</h2>
+        <label>Community Name</label>
+        <input type="text" id="new-comm-name" placeholder="Community Name">
+        <label>Description</label>
+        <textarea id="new-comm-desc" rows="3" placeholder="Brief description..."></textarea>
+        <button class="btn-primary" style="width: 100%;" onclick="createCommunity()">Create Community</button>
+        <button class="btn-outline" style="width: 100%; margin-top: 8px;" onclick="closeModals()">Cancel</button>
+    </div>
+</div>
+
+<!-- Checkout Modal -->
+<div id="modal-checkout" class="modal-overlay">
+    <div class="modal-box">
+        <h2>Subscription Checkout</h2>
+        <h3 id="checkout-plan-name" style="color: var(--primary-color); margin-bottom: 12px; font-size: 1rem;"></h3>
+        <input type="text" placeholder="Cardholder Name">
+        <input type="text" placeholder="Card Number (•••• •••• •••• 4242)">
+        <button class="btn-success" style="width: 100%;" onclick="processPayment()">Confirm & Subscribe</button>
+        <button class="btn-outline" style="width: 100%; margin-top: 8px;" onclick="closeModals()">Cancel</button>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // DATA STATE & AUTO-DATA BRIDGE
+    // ==========================================
+    const DEFAULT_CATEGORIES = {
+        "Deep Work": ["Software Development", "Writing", "System Design"],
+        "Language Learning": ["Vocabulary", "Grammar", "Listening"],
+        "Engineering": ["CAD Drafting", "Mathematical Modeling"],
+        "Personal Projects": ["Research", "Planning"]
+    };
+
+    const DEFAULT_COMMUNITIES = [
+        { id: 'c1', name: "German Language Group", desc: "Daily B1/B2 practice and study sessions.", creator: "Admin", members: ["Guest User", "Hans"], pending: [], messages: [{ author: "Hans", text: "Guten Tag! Ready for work blocks today?" }] },
+        { id: 'c2', name: "Software Engineering", desc: "System architects and full-stack devs.", creator: "Admin", members: ["Guest User", "Alex"], pending: [], messages: [{ author: "Alex", text: "Welcome! Share your daily focus targets." }] },
+        { id: 'c3', name: "Study Accountability", desc: "Peer accountability group for intensive focus.", creator: "Dr. Ryan", members: ["Dr. Ryan"], pending: ["Guest User"], messages: [{ author: "Dr. Ryan", text: "Daily target: 8 hours pure focus." }] }
+    ];
+
+    const getTodayKey = () => new Date().toISOString().split('T')[0];
+
+    // AUTO DATA BRIDGE: Pull old missionControlLogs if pw_logs is missing them!
+    let rawOldLogs = JSON.parse(localStorage.getItem('missionControlLogs')) || {};
+    let rawOldSubLogs = JSON.parse(localStorage.getItem('missionControlSubtopics')) || {};
+    let currentLogs = JSON.parse(localStorage.getItem('pw_logs')) || {};
+    let currentSubLogs = JSON.parse(localStorage.getItem('pw_sub_logs')) || {};
+
+    // Merge old logs into new storage seamlessly
+    for (let date in rawOldLogs) {
+        if (!currentLogs[date]) currentLogs[date] = rawOldLogs[date];
+    }
+    for (let date in rawOldSubLogs) {
+        if (!currentSubLogs[date]) currentSubLogs[date] = rawOldSubLogs[date];
+    }
+
+    let state = {
+        user: JSON.parse(localStorage.getItem('pw_user')) || { name: "Guest User", email: "", isLogged: false },
+        categories: JSON.parse(localStorage.getItem('pw_categories')) || DEFAULT_CATEGORIES,
+        logs: currentLogs,
+        subtopicLogs: currentSubLogs,
+        zone: JSON.parse(localStorage.getItem('pw_zone')) || { active: false, lastActive: null },
+        zoneHistory: JSON.parse(localStorage.getItem('pw_zone_history')) || [],
+        communities: JSON.parse(localStorage.getItem('pw_comm')) || DEFAULT_COMMUNITIES,
+        activeCommId: null,
+        currentDisplayDate: new Date()
+    };
+
+    if (!state.logs[getTodayKey()]) state.logs[getTodayKey()] = {};
+    if (!state.subtopicLogs[getTodayKey()]) state.subtopicLogs[getTodayKey()] = {};
+
+    function saveAll() {
+        localStorage.setItem('pw_categories', JSON.stringify(state.categories));
+        localStorage.setItem('pw_logs', JSON.stringify(state.logs));
+        localStorage.setItem('pw_sub_logs', JSON.stringify(state.subtopicLogs));
+        localStorage.setItem('pw_zone', JSON.stringify(state.zone));
+        localStorage.setItem('pw_zone_history', JSON.stringify(state.zoneHistory));
+        localStorage.setItem('pw_comm', JSON.stringify(state.communities));
+    }
+
+    // ==========================================
+    // INITIALIZATION & CHARTS
+    // ==========================================
+    let chart24hInst, chartWeeklyInst, chartMonthlyInst, chartTodayInst;
+
+    window.addEventListener('DOMContentLoaded', () => {
+        initUI();
+        initCharts();
+        checkBackgroundTimerRecovery();
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js').then(() => console.log('SW Active'));
+            navigator.serviceWorker.addEventListener('message', (e) => {
+                if (e.data.type === 'TIMER_FINISHED_BACKGROUND') {
+                    const { category, durationMs, subtopic } = e.data.payload;
+                    logTimeData(category, subtopic, Math.round(durationMs / 60000));
+                    resetTimerUI();
+                }
+            });
+        }
+    });
+
+    function initUI() {
+        document.getElementById('user-display-name').textContent = `👤 ${state.user.name}`;
+        renderCategoryDropdowns();
+        renderActiveCategories();
+        renderZoneUI();
+        renderZoneHistory();
+        renderReport();
+        renderCalendar();
+        renderCommunitiesList();
+        setInterval(updateZoneClockDisplay, 1000);
+        setInterval(updateCharts, 30000);
+    }
+
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById(`tab-${tabId}`).classList.add('active');
+        event.target.classList.add('active');
+        if (tabId === 'dashboard') updateCharts();
+    }
+
+    // ==========================================
+    // CLAP DETECTION (WEB AUDIO API)
+    // ==========================================
+    let audioCtx, analyser, micStream, isDetectingClap = false, clapTimestamps = [];
+
+    async function toggleClapDetection() {
+        const statusEl = document.getElementById('mic-status-text');
+        const dotEl = document.getElementById('mic-pulse-dot');
+        
+        if (isDetectingClap) {
+            if (micStream) micStream.getTracks().forEach(t => t.stop());
+            if (audioCtx) audioCtx.close();
+            isDetectingClap = false;
+            statusEl.textContent = "Mic Off";
+            dotEl.classList.remove('active');
+            return;
+        }
+
+        try {
+            micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const source = audioCtx.createMediaStreamSource(micStream);
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 256;
+            source.connect(analyser);
+
+            isDetectingClap = true;
+            statusEl.textContent = "Listening...";
+            dotEl.classList.add('active');
+            listenForClaps();
+        } catch (err) {
+            alert("Microphone permission required for double-clap activation.");
+        }
+    }
+
+    function listenForClaps() {
+        if (!isDetectingClap) return;
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteFrequencyData(data);
+
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+        const rms = Math.sqrt(sum / data.length);
+
+        if (rms > 85) { // Clap threshold
+            const now = Date.now();
+            clapTimestamps.push(now);
+            clapTimestamps = clapTimestamps.filter(t => now - t < 800);
+
+            if (clapTimestamps.length >= 2 && (clapTimestamps[1] - clapTimestamps[0]) > 180) {
+                clapTimestamps = [];
+                toggleStudyZone();
+            }
+        }
+        requestAnimationFrame(listenForClaps);
+    }
+
+    // ==========================================
+    // WORKSPACE ZONE & TIMERS
+    // ==========================================
+    function toggleStudyZone() {
+        const now = new Date();
+        const prevStatus = state.zone.active ? "Study Zone" : "Offline";
+        const startTime = new Date(state.zone.lastActive || now);
+        const diffSecs = Math.floor((now - startTime) / 1000);
+
+        if (diffSecs > 1) {
+            const h = Math.floor(diffSecs / 3600), m = Math.floor((diffSecs % 3600) / 60), s = diffSecs % 60;
+            state.zoneHistory.unshift({ type: prevStatus, start: startTime.toISOString(), end: now.toISOString(), duration: `${h}h ${m}m ${s}s` });
+            if (state.zoneHistory.length > 30) state.zoneHistory.pop();
+        }
+
+        state.zone.active = !state.zone.active;
+        state.zone.lastActive = now.toISOString();
+        saveAll();
+        renderZoneUI();
+        renderZoneHistory();
+        updateCharts();
+    }
+
+    function renderZoneUI() {
+        const badge = document.getElementById('zone-status-badge');
+        const btn = document.getElementById('btn-toggle-zone');
+        if (state.zone.active) {
+            badge.className = "status-badge status-online"; badge.textContent = "🟢 In Study Zone";
+            btn.textContent = "Exit Study Zone"; btn.className = "btn-danger";
+        } else {
+            badge.className = "status-badge status-offline"; badge.textContent = "🔴 Offline";
+            btn.textContent = "Enter Study Zone"; btn.className = "btn-primary";
+        }
+    }
+
+    function renderZoneHistory() {
+        const tbody = document.getElementById('zone-history-body');
+        tbody.innerHTML = state.zoneHistory.slice(0, 10).map(item => `
+            <tr>
+                <td style="color:${item.type === 'Study Zone' ? 'var(--success-color)' : 'var(--danger-color)'}; font-weight:bold;">${item.type === 'Study Zone' ? '🟢 Online' : '🔴 Offline'}</td>
+                <td>${new Date(item.start).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</td>
+                <td>${new Date(item.end).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</td>
+                <td>${item.duration}</td>
+            </tr>
+        `).join('') || '<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">No history recorded</td></tr>';
+    }
+
+    function updateZoneClockDisplay() {
+        if (!state.zone.lastActive) return;
+        const diffSecs = Math.floor((new Date() - new Date(state.zone.lastActive)) / 1000);
+        const h = Math.floor(diffSecs / 3600), m = Math.floor((diffSecs % 3600) / 60), s = diffSecs % 60;
+        document.getElementById('zone-timer-auto').textContent = `${h}h ${m}m ${s}s`;
+    }
+
+    // --- Background Timer ---
+    let countdownInterval;
+    function startTimer() {
+        if (Notification.permission !== 'granted') Notification.requestPermission();
+        const mins = parseInt(document.getElementById('timer-minutes').value) || 50;
+        const category = document.getElementById('timer-category').value;
+        const subtopic = document.getElementById('timer-subtopic').value;
+        const targetEnd = Date.now() + (mins * 60000);
+
+        localStorage.setItem('pw_timer_end', targetEnd);
+        localStorage.setItem('pw_timer_meta', JSON.stringify({ category, subtopic, mins }));
+
+        document.getElementById('btn-start-timer').disabled = true;
+        document.getElementById('btn-stop-timer').disabled = false;
+
+        if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+            navigator.serviceWorker.controller.postMessage({
+                type: 'START_BACKGROUND_TIMER',
+                payload: { durationMs: mins * 60000, category, subtopic }
+            });
+        }
+        runTimerLoop();
+    }
+
+    function stopTimer() {
+        clearInterval(countdownInterval);
+        localStorage.removeItem('pw_timer_end');
+        localStorage.removeItem('pw_timer_meta');
+        resetTimerUI();
+    }
+
+    function resetTimerUI() {
+        document.getElementById('btn-start-timer').disabled = false;
+        document.getElementById('btn-stop-timer').disabled = true;
+        document.getElementById('timer-display').textContent = "50:00";
+    }
+
+    function runTimerLoop() {
+        clearInterval(countdownInterval);
+        countdownInterval = setInterval(() => {
+            const end = parseInt(localStorage.getItem('pw_timer_end'));
+            if (!end) return clearInterval(countdownInterval);
+
+            const rem = Math.round((end - Date.now()) / 1000);
+            if (rem <= 0) {
+                clearInterval(countdownInterval);
+                const meta = JSON.parse(localStorage.getItem('pw_timer_meta')) || {};
+                logTimeData(meta.category || "General", meta.subtopic || "", meta.mins || 50);
+                resetTimerUI();
+                return;
+            }
+            const m = Math.floor(rem / 60).toString().padStart(2, '0');
+            const s = (rem % 60).toString().padStart(2, '0');
+            document.getElementById('timer-display').textContent = `${m}:${s}`;
+        }, 1000);
+    }
+
+    function checkBackgroundTimerRecovery() {
+        const end = parseInt(localStorage.getItem('pw_timer_end'));
+        if (end && end > Date.now()) {
+            document.getElementById('btn-start-timer').disabled = true;
+            document.getElementById('btn-stop-timer').disabled = false;
+            runTimerLoop();
+        } else if (end && end <= Date.now()) {
+            const meta = JSON.parse(localStorage.getItem('pw_timer_meta')) || {};
+            logTimeData(meta.category || "General", meta.subtopic || "", meta.mins || 50);
+            localStorage.removeItem('pw_timer_end');
+            localStorage.removeItem('pw_timer_meta');
+            resetTimerUI();
+        }
+    }
+
+    // ==========================================
+    // CATEGORIES & LOGGING TIME
+    // ==========================================
+    function renderCategoryDropdowns() {
+        const cats = Object.keys(state.categories);
+        const options = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+        document.getElementById('timer-category').innerHTML = options;
+        document.getElementById('manual-category').innerHTML = options;
+        document.getElementById('select-cat-for-sub').innerHTML = options;
+        updateSubtopicDropdown('timer');
+        updateSubtopicDropdown('manual');
+    }
+
+    function updateSubtopicDropdown(prefix) {
+        const cat = document.getElementById(`${prefix}-category`).value;
+        const subs = state.categories[cat] || [];
+        const select = document.getElementById(`${prefix}-subtopic`);
+        select.innerHTML = '<option value="">-- Optional --</option>' + subs.map(s => `<option value="${s}">${s}</option>`).join('');
+    }
+
+    function addCategory() {
+        const name = document.getElementById('new-cat-name').value.trim();
+        if (!name || state.categories[name]) return;
+        state.categories[name] = [];
+        document.getElementById('new-cat-name').value = '';
+        saveAll();
+        renderCategoryDropdowns();
+        renderActiveCategories();
+        renderReport();
+    }
+
+    function addSubtopic() {
+        const cat = document.getElementById('select-cat-for-sub').value;
+        const sub = document.getElementById('new-sub-name').value.trim();
+        if (!sub || !cat || state.categories[cat].includes(sub)) return;
+        state.categories[cat].push(sub);
+        document.getElementById('new-sub-name').value = '';
+        saveAll();
+        updateSubtopicDropdown('timer');
+        updateSubtopicDropdown('manual');
+        renderActiveCategories();
+    }
+
+    function renderActiveCategories() {
+        document.getElementById('categories-list').innerHTML = Object.entries(state.categories).map(([c, subs]) => `
+            <div style="background:rgba(0,0,0,0.25); padding:6px 12px; border-radius:6px; border:1px solid var(--border-color); font-size:0.85rem;">
+                <strong style="color:var(--primary-color);">${c}</strong>: ${subs.join(', ') || 'None'}
+            </div>
+        `).join('');
+    }
+
+    function addManualTime() {
+        const cat = document.getElementById('manual-category').value;
+        const sub = document.getElementById('manual-subtopic').value;
+        const mins = parseInt(document.getElementById('manual-minutes').value);
+        if (mins > 0) logTimeData(cat, sub, mins);
+    }
+
+    function logTimeData(category, subtopic, minutes) {
+        const today = getTodayKey();
+        if (!state.logs[today]) state.logs[today] = {};
+        if (!state.subtopicLogs[today]) state.subtopicLogs[today] = {};
+
+        state.logs[today][category] = (state.logs[today][category] || 0) + minutes;
+
+        if (subtopic) {
+            if (!state.subtopicLogs[today][category]) state.subtopicLogs[today][category] = {};
+            state.subtopicLogs[today][category][subtopic] = (state.subtopicLogs[today][category][subtopic] || 0) + minutes;
+        }
+
+        saveAll();
+        renderReport();
+        renderCalendar();
+        updateCharts();
+    }
+
+    function editLog(dateStr, category, subName, currentMins) {
+        const val = prompt(`Edit minutes for ${category} ${subName ? '('+subName+')' : ''} on ${dateStr}:`, currentMins);
+        if (val === null) return;
+        const newMins = parseInt(val);
+        if (isNaN(newMins) || newMins < 0) return;
+
+        const diff = newMins - currentMins;
+        state.logs[dateStr][category] = (state.logs[dateStr][category] || 0) + diff;
+        if (state.logs[dateStr][category] <= 0) delete state.logs[dateStr][category];
+
+        if (subName) {
+            if (!state.subtopicLogs[dateStr]) state.subtopicLogs[dateStr] = {};
+            if (!state.subtopicLogs[dateStr][category]) state.subtopicLogs[dateStr][category] = {};
+            state.subtopicLogs[dateStr][category][subName] = (state.subtopicLogs[dateStr][category][subName] || 0) + diff;
+            if (state.subtopicLogs[dateStr][category][subName] <= 0) delete state.subtopicLogs[dateStr][category][subName];
+        }
+
+        saveAll();
+        openDailyReport(dateStr);
+        renderReport();
+        renderCalendar();
+        updateCharts();
+    }
+
+    // ==========================================
+    // DETAILED REPORT & HEATMAP CALENDAR
+    // ==========================================
+    function formatMins(mins) {
+        const h = Math.floor(mins / 60), m = mins % 60;
+        return h > 0 ? `${h}h ${m}m` : `${m}m`;
+    }
+
+    function renderReport() {
+        const tbody = document.getElementById('report-body');
+        tbody.innerHTML = '';
+        const today = getTodayKey();
+        let categories = new Set(Object.keys(state.categories));
+        for (let d in state.logs) Object.keys(state.logs[d]).forEach(c => categories.add(c));
+
+        categories.forEach(category => {
+            let todayMins = state.logs[today] ? (state.logs[today][category] || 0) : 0;
+            let allTimeMins = 0;
+            let subtopicsData = {};
+
+            for (let d in state.logs) if (state.logs[d][category]) allTimeMins += state.logs[d][category];
+            for (let d in state.subtopicLogs) {
+                if (state.subtopicLogs[d][category]) {
+                    for (let [sub, mins] of Object.entries(state.subtopicLogs[d][category])) {
+                        if (!subtopicsData[sub]) subtopicsData[sub] = { today: 0, total: 0 };
+                        subtopicsData[sub].total += mins;
+                        if (d === today) subtopicsData[sub].today += mins;
+                    }
+                }
+            }
+
+            if (allTimeMins > 0 || state.categories[category]) {
+                const catId = category.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
+                const hasSubs = Object.keys(subtopicsData).length > 0;
+                
+                const tr = document.createElement('tr');
+                if (hasSubs) {
+                    tr.style.cursor = 'pointer';
+                    tr.onclick = function() {
+                        const rows = document.querySelectorAll(`.sub-${catId}`);
+                        const icon = this.querySelector('.toggle-icon');
+                        const isHidden = rows[0].style.display === 'none';
+                        rows.forEach(r => r.style.display = isHidden ? 'table-row' : 'none');
+                        icon.textContent = isHidden ? '▼' : '▶';
+                    };
+                }
+
+                const icon = hasSubs ? `<span class="toggle-icon" style="color:var(--primary-color); margin-right:6px;">▼</span>` : `<span style="margin-right:18px;"></span>`;
+                tr.innerHTML = `<td>${icon}<strong>${category}</strong></td><td>${formatMins(todayMins)}</td><td>${formatMins(allTimeMins)}</td>`;
+                tbody.appendChild(tr);
+
+                for (let [subName, data] of Object.entries(subtopicsData)) {
+                    if (data.total > 0) {
+                        const subTr = document.createElement('tr');
+                        subTr.className = `subtopic-row sub-${catId}`;
+                        subTr.innerHTML = `<td>↳ ${subName}</td><td>${formatMins(data.today)}</td><td>${formatMins(data.total)}</td>`;
+                        tbody.appendChild(subTr);
+                    }
+                }
+            }
+        });
+    }
+
+    function renderCalendar() {
+        const grid = document.getElementById('calendar-grid');
+        grid.innerHTML = '';
+        let grandTotal = 0;
+        for (let d in state.logs) grandTotal += Object.values(state.logs[d]).reduce((a,b)=>a+b, 0);
+        document.getElementById('grand-total-display').textContent = formatMins(grandTotal);
+
+        const year = state.currentDisplayDate.getFullYear(), month = state.currentDisplayDate.getMonth();
+        const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        document.getElementById('calendar-month-year').textContent = `${monthNames[month]} ${year}`;
+
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const firstDay = new Date(year, month, 1).getDay();
+
+        for (let i = 0; i < firstDay; i++) grid.appendChild(document.createElement('div'));
+
+        for (let i = 1; i <= daysInMonth; i++) {
+            const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+            let dayMins = state.logs[dateStr] ? Object.values(state.logs[dateStr]).reduce((a,b)=>a+b, 0) : 0;
+
+            const cellDate = new Date(year, month, i);
+            const todayDate = new Date(); todayDate.setHours(0,0,0,0);
+
+            let bgColor = "#8b0000"; // Default red for 0h (missed work)
+            if (dayMins > 0 && dayMins <= 120) bgColor = "#ff8f00";
+            else if (dayMins > 120 && dayMins <= 240) bgColor = "#cddc39";
+            else if (dayMins > 240 && dayMins <= 360) bgColor = "#689f38";
+            else if (dayMins > 360 && dayMins <= 480) bgColor = "#2196f3";
+            else if (dayMins > 480) bgColor = "#9c27b0";
+            
+            if (cellDate > todayDate) bgColor = "rgba(0,0,0,0.4)"; // Future days greyed out
+
+            const cell = document.createElement('div');
+            cell.className = 'calendar-cell';
+            cell.style.backgroundColor = bgColor;
+            if (cellDate <= todayDate) {
+                cell.onclick = () => openDailyReport(dateStr);
+                cell.innerHTML = `<div class="cal-day">${i}</div><div class="cal-time">${dayMins > 0 ? formatMins(dayMins) : '0h'}</div>`;
+            } else {
+                cell.innerHTML = `<div class="cal-day" style="color:#666">${i}</div><div class="cal-time"></div>`;
+                cell.style.cursor = 'default';
+            }
+            
+            if (dateStr === getTodayKey()) cell.style.border = '2px solid #fff';
+            grid.appendChild(cell);
+        }
+    }
+
+    function prevMonth() { state.currentDisplayDate.setMonth(state.currentDisplayDate.getMonth() - 1); renderCalendar(); }
+    function nextMonth() { state.currentDisplayDate.setMonth(state.currentDisplayDate.getMonth() + 1); renderCalendar(); }
+
+    function openDailyReport(dateStr) {
+        const overlay = document.getElementById('daily-report-overlay');
+        document.getElementById('daily-report-title').textContent = `Report: ${dateStr}`;
+        const tbody = document.getElementById('daily-report-body');
+        tbody.innerHTML = '';
+
+        let dayPureMins = 0;
+        if (state.logs[dateStr]) {
+            for (let [cat, mins] of Object.entries(state.logs[dateStr])) {
+                if (mins > 0) {
+                    dayPureMins += mins;
+                    tbody.innerHTML += `
+                        <tr>
+                            <td><strong>${cat}</strong></td>
+                            <td>${formatMins(mins)}</td>
+                            <td><button class="edit-btn" onclick="editLog('${dateStr}', '${cat}', '', ${mins})">✏️ Edit</button></td>
+                        </tr>
+                    `;
+                }
+            }
+        }
+
+        document.getElementById('modalDayEfficiency').textContent = `Pure Work Time Today: ${formatMins(dayPureMins)}`;
+        overlay.style.display = 'flex';
+    }
+
+    function openMonthlyReportModal() {
+        const year = state.currentDisplayDate.getFullYear(), month = state.currentDisplayDate.getMonth();
+        const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        document.getElementById('monthly-report-title').textContent = `${monthNames[month]} ${year} Summary`;
+
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        let totalMins = 0, over8Count = 0, catTotals = {};
+
+        for (let i = 1; i <= daysInMonth; i++) {
+            const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+            if (state.logs[dateStr]) {
+                let dailySum = 0;
+                for (let [cat, mins] of Object.entries(state.logs[dateStr])) {
+                    dailySum += mins;
+                    totalMins += mins;
+                    catTotals[cat] = (catTotals[cat] || 0) + mins;
+                }
+                if (dailySum > 480) over8Count++;
+            }
+        }
+
+        document.getElementById('monthly-total-work').textContent = formatMins(totalMins);
+        document.getElementById('monthly-over-8h').textContent = over8Count;
+
+        const tbody = document.getElementById('monthly-report-body');
+        tbody.innerHTML = Object.entries(catTotals).map(([c, m]) => `<tr><td><strong>${c}</strong></td><td>${formatMins(m)}</td></tr>`).join('') || '<tr><td colspan="2" style="text-align:center;">No data logged this month</td></tr>';
+
+        document.getElementById('monthly-report-overlay').style.display = 'flex';
+    }
+
+    // ==========================================
+    // PURE WORK VS ZONE EFFICIENCY CHARTS
+    // ==========================================
+    function getZoneMinutesForPeriod(startMs, endMs) {
+        let onlineMins = 0;
+        const now = Date.now();
+        const effectiveEnd = Math.min(endMs, now);
+
+        if (state.zone.active && state.zone.lastActive) {
+            const s = new Date(state.zone.lastActive).getTime();
+            if (s < effectiveEnd) onlineMins += (effectiveEnd - Math.max(s, startMs)) / 60000;
+        }
+
+        state.zoneHistory.forEach(h => {
+            if (h.type === "Study Zone") {
+                const s = new Date(h.start).getTime();
+                const e = new Date(h.end).getTime();
+                if (e > startMs && s < effectiveEnd) {
+                    onlineMins += (Math.min(e, effectiveEnd) - Math.max(s, startMs)) / 60000;
+                }
+            }
+        });
+        return Math.round(onlineMins);
+    }
+
+    function initCharts() {
+        const opts = { responsive: true, plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', font: { size: 10 } } } } };
+
+        chart24hInst = new Chart(document.getElementById('chart-24h'), { type: 'pie', data: { labels: ['Pure Work', 'Idle Zone'], datasets: [{ data: [0, 1], backgroundColor: ['#10b981', '#334155'] }] }, options: opts });
+        chartWeeklyInst = new Chart(document.getElementById('chart-weekly'), { type: 'pie', data: { labels: ['Pure Work', 'Idle Zone'], datasets: [{ data: [0, 1], backgroundColor: ['#3b82f6', '#334155'] }] }, options: opts });
+        chartMonthlyInst = new Chart(document.getElementById('chart-monthly'), { type: 'pie', data: { labels: ['Pure Work', 'Idle Zone'], datasets: [{ data: [0, 1], backgroundColor: ['#8b5cf6', '#334155'] }] }, options: opts });
+        chartTodayInst = new Chart(document.getElementById('chart-today'), { type: 'pie', data: { labels: ['No Data'], datasets: [{ data: [1], backgroundColor: ['#334155'] }] }, options: opts });
+
+        updateCharts();
+    }
+
+    function updateCharts() {
+        if (!chart24hInst) return;
+        const now = Date.now();
+
+        // 24h Efficiency
+        const online24h = getZoneMinutesForPeriod(now - 86400000, now);
+        const pure24h = state.logs[getTodayKey()] ? Object.values(state.logs[getTodayKey()]).reduce((a,b)=>a+b, 0) : 0;
+        const eff24h = online24h > 0 ? Math.min(100, Math.round((pure24h / online24h) * 100)) : 0;
+        document.getElementById('eff-24h-display').textContent = `Efficiency: ${eff24h}% (${formatMins(pure24h)} / ${formatMins(online24h)})`;
+        chart24hInst.data.datasets[0].data = [pure24h, Math.max(0, online24h - pure24h)];
+        chart24hInst.update();
+
+        // Weekly Efficiency (Last 7 Days)
+        const weekStart = now - (7 * 86400000);
+        const onlineWeekly = getZoneMinutesForPeriod(weekStart, now);
+        let pureWeekly = 0;
+        for (let d in state.logs) {
+            if (new Date(d).getTime() >= weekStart) pureWeekly += Object.values(state.logs[d]).reduce((a,b)=>a+b, 0);
+        }
+        const effWeekly = onlineWeekly > 0 ? Math.min(100, Math.round((pureWeekly / onlineWeekly) * 100)) : 0;
+        document.getElementById('eff-weekly-display').textContent = `Efficiency: ${effWeekly}% (${formatMins(pureWeekly)} / ${formatMins(onlineWeekly)})`;
+        chartWeeklyInst.data.datasets[0].data = [pureWeekly, Math.max(0, onlineWeekly - pureWeekly)];
+        chartWeeklyInst.update();
+
+        // Monthly Efficiency
+        const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+        const onlineMonthly = getZoneMinutesForPeriod(monthStart, now);
+        let pureMonthly = 0;
+        for (let d in state.logs) {
+            if (new Date(d).getTime() >= monthStart) pureMonthly += Object.values(state.logs[d]).reduce((a,b)=>a+b, 0);
+        }
+        const effMonthly = onlineMonthly > 0 ? Math.min(100, Math.round((pureMonthly / onlineMonthly) * 100)) : 0;
+        document.getElementById('eff-monthly-display').textContent = `Efficiency: ${effMonthly}% (${formatMins(pureMonthly)} / ${formatMins(onlineMonthly)})`;
+        chartMonthlyInst.data.datasets[0].data = [pureMonthly, Math.max(0, onlineMonthly - pureMonthly)];
+        chartMonthlyInst.update();
+
+        // Today's Categories
+        const todayLogs = state.logs[getTodayKey()] || {};
+        const labels = Object.keys(todayLogs), dataVals = Object.values(todayLogs);
+        if (labels.length > 0) {
+            chartTodayInst.data.labels = labels;
+            chartTodayInst.data.datasets[0].data = dataVals;
+            chartTodayInst.data.datasets[0].backgroundColor = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444'];
+        } else {
+            chartTodayInst.data.labels = ['No Data Today'];
+            chartTodayInst.data.datasets[0].data = [1];
+            chartTodayInst.data.datasets[0].backgroundColor = ['#334155'];
+        }
+        chartTodayInst.update();
+    }
+
+    // ==========================================
+    // COMMUNITIES & WEBRTC REAL-TIME SIMULATION
+    // ==========================================
+    function renderCommunitiesList() {
+        document.getElementById('community-list').innerHTML = state.communities.map(c => {
+            const isMember = c.members.includes(state.user.name) || c.creator === "Admin";
+            return `
+                <div class="comm-item ${state.activeCommId === c.id ? 'active' : ''}" onclick="selectCommunity('${c.id}')">
+                    <div>
+                        <strong>${c.name}</strong>
+                        <small style="display:block; color:var(--text-muted);">${c.members.length} members</small>
+                    </div>
+                    <span style="font-size:0.75rem; padding:3px 8px; border-radius:4px; background:${isMember ? 'rgba(16,185,129,0.2); color:var(--success-color)' : 'rgba(245,158,11,0.2); color:var(--warning-color)'};">
+                        ${isMember ? 'Joined' : 'Private'}
+                    </span>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function selectCommunity(id) {
+        state.activeCommId = id;
+        renderCommunitiesList();
+        const comm = state.communities.find(c => c.id === id);
+        if (!comm) return;
+
+        document.getElementById('comm-workspace').style.display = 'block';
+        document.getElementById('comm-title').textContent = comm.name;
+        document.getElementById('comm-desc').textContent = comm.desc;
+
+        const isMember = comm.members.includes(state.user.name) || comm.creator === "Admin" || comm.creator === state.user.name;
+        const isOwner = comm.creator === state.user.name || comm.creator === "Admin";
+        const hasPending = comm.pending.includes(state.user.name);
+
+        const joinBtn = document.getElementById('btn-join-comm');
+        const adminBtn = document.getElementById('btn-admin-panel');
+        const callBtn = document.getElementById('btn-start-call');
+
+        if (isMember) {
+            document.getElementById('comm-locked-state').style.display = 'none';
+            document.getElementById('comm-unlocked-state').style.display = 'block';
+            joinBtn.style.display = 'none';
+            callBtn.style.display = 'inline-block';
+            adminBtn.style.display = isOwner ? 'inline-block' : 'none';
+            renderChatMessages(comm);
+        } else {
+            document.getElementById('comm-locked-state').style.display = 'block';
+            document.getElementById('comm-unlocked-state').style.display = 'none';
+            callBtn.style.display = 'none';
+            adminBtn.style.display = 'none';
+            joinBtn.style.display = 'inline-block';
+            joinBtn.textContent = hasPending ? "Request Pending..." : "Request to Join";
+            joinBtn.disabled = hasPending;
+        }
+    }
+
+    function requestJoinCommunity() {
+        const comm = state.communities.find(c => c.id === state.activeCommId);
+        if (!comm) return;
+        if (comm.creator === "Admin") {
+            comm.members.push(state.user.name);
+            alert(`Joined ${comm.name}!`);
+        } else {
+            comm.pending.push(state.user.name);
+            alert("Join request submitted to creator.");
+        }
+        saveAll();
+        selectCommunity(comm.id);
+    }
+
+    function createCommunity() {
+        const name = document.getElementById('new-comm-name').value.trim();
+        const desc = document.getElementById('new-comm-desc').value.trim();
+        if (!name) return;
+
+        const newComm = {
+            id: 'c_' + Date.now(),
+            name, desc: desc || "Private study community.",
+            creator: state.user.name,
+            members: [state.user.name],
+            pending: [], messages: [{ author: "System", text: `Community ${name} initialized.` }]
+        };
+
+        state.communities.push(newComm);
+        saveAll();
+        closeModals();
+        selectCommunity(newComm.id);
+    }
+
+    function openAdminModal() {
+        const comm = state.communities.find(c => c.id === state.activeCommId);
+        const list = document.getElementById('admin-requests-list');
+        if (!comm || comm.pending.length === 0) {
+            list.innerHTML = "<p style='color:var(--text-muted); text-align:center;'>No pending requests.</p>";
+        } else {
+            list.innerHTML = comm.pending.map(user => `
+                <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(0,0,0,0.2); padding:8px; border-radius:6px;">
+                    <span>👤 ${user}</span>
+                    <div>
+                        <button class="btn-success" style="padding:4px 8px; font-size:0.8rem;" onclick="resolveRequest('${user}', true)">Approve</button>
+                        <button class="btn-danger" style="padding:4px 8px; font-size:0.8rem;" onclick="resolveRequest('${user}', false)">Reject</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        document.getElementById('modal-admin').style.display = 'flex';
+    }
+
+    function resolveRequest(user, approved) {
+        const comm = state.communities.find(c => c.id === state.activeCommId);
+        comm.pending = comm.pending.filter(u => u !== user);
+        if (approved) comm.members.push(user);
+        saveAll();
+        openAdminModal();
+        renderCommunitiesList();
+    }
+
+    function renderChatMessages(comm) {
+        const box = document.getElementById('chat-messages');
+        box.innerHTML = comm.messages.map(m => `
+            <div class="msg-bubble ${m.author === state.user.name ? 'mine' : ''}">
+                <span class="msg-author">${m.author}</span>
+                ${m.text}
+            </div>
+        `).join('');
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function sendMessage() {
+        const input = document.getElementById('chat-input');
+        const text = input.value.trim();
+        if (!text) return;
+        const comm = state.communities.find(c => c.id === state.activeCommId);
+        comm.messages.push({ author: state.user.name, text });
+        input.value = '';
+        saveAll();
+        renderChatMessages(comm);
+    }
+
+    // Video Stream Simulation
+    let webcamStream;
+    async function toggleCallRoom() {
+        const room = document.getElementById('call-room');
+        const video = document.getElementById('local-webcam');
+        if (room.style.display === 'none') {
+            room.style.display = 'block';
+            try {
+                webcamStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                video.srcObject = webcamStream;
+            } catch (e) {
+                video.parentElement.innerHTML = "<div style='color:var(--text-muted); padding:20px;'>Camera / Audio Permission Required</div>";
+            }
+        } else {
+            room.style.display = 'none';
+            if (webcamStream) webcamStream.getTracks().forEach(t => t.stop());
+        }
+    }
+
+    // ==========================================
+    // AUTHENTICATION & PAYMENTS
+    // ==========================================
+    function openAuthModal() {
+        document.getElementById('auth-name').value = state.user.name;
+        document.getElementById('auth-email').value = state.user.email || "";
+        document.getElementById('modal-auth').style.display = 'flex';
+    }
+
+    function saveAuthProfile() {
+        const name = document.getElementById('auth-name').value.trim() || "Guest User";
+        const email = document.getElementById('auth-email').value.trim();
+        state.user = { name, email, isLogged: true };
+        localStorage.setItem('pw_user', JSON.stringify(state.user));
+        document.getElementById('user-display-name').textContent = `👤 ${name}`;
+        closeModals();
+        renderCommunitiesList();
+    }
+
+    function simulateSocialAuth(provider) {
+        state.user = { name: `${provider} User`, email: `user@${provider.toLowerCase()}.com`, isLogged: true };
+        localStorage.setItem('pw_user', JSON.stringify(state.user));
+        document.getElementById('user-display-name').textContent = `👤 ${state.user.name}`;
+        closeModals();
+        renderCommunitiesList();
+    }
+
+    function openCheckoutModal(plan) {
+        document.getElementById('checkout-plan-name').textContent = plan;
+        document.getElementById('modal-checkout').style.display = 'flex';
+    }
+
+    function processPayment() {
+        alert("🎉 Payment confirmed! Your account tier has been updated.");
+        closeModals();
+    }
+
+    function closeModals() {
+        document.querySelectorAll('.modal-overlay').forEach(el => el.style.display = 'none');
+    }
+</script>
+
+</body>
+</html>
